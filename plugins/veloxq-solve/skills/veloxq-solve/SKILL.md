@@ -22,23 +22,10 @@ compatibility: >-
 
 # Solving optimization problems on VeloxQ
 
-VeloxQ is a cloud platform that samples low-energy states of Ising models
-(equivalently, minimizes QUBOs) with physics-inspired solvers. The VeloxQ MCP
-tools are the only way this skill talks to the platform. In Claude Code the
-plugin's `veloxq` server provides them as
-`mcp__plugin_veloxq-solve_veloxq__<tool>`. On claude.ai the VeloxQ connector
-provides them. This document calls them by the short name.
-
-| Tool | Purpose |
-|---|---|
-| `account` | Connection state, balance, quota, groups |
-| `session_token` | The connection's access token, for the VeloxQ SDK on the user's machine (Claude Code only) |
-| `list_solvers` | Solvers, their parameters, costs and backends |
-| `submit_job` | Upload a model and start a job |
-| `get_job` | Status, timeline, cost; waits when asked |
-| `get_result` | The best samples with recomputed objectives |
-| `report` | The visual report of a solve |
-| `list_jobs`, `job_logs`, `cancel_job` | Inspect and control jobs |
+VeloxQ samples low-energy states of Ising models, which is the same as
+minimizing QUBOs. This skill reaches it only through the VeloxQ MCP tools,
+called here by their short names. In Claude Code they are
+`mcp__plugin_veloxq-solve_veloxq__<tool>`.
 
 **The platform is the solver.** Solve every in-scope problem on VeloxQ,
 including instances small enough to brute-force or solve by eye. Never
@@ -63,14 +50,7 @@ claude.ai differ in two places:
 - The user authenticates from `/mcp` in Claude Code and from the
   connector's settings on claude.ai.
 
-The workflow is always the same steps; do them in order because each one
-fails faster and cheaper than the next.
-
-0. Check that the tools are connected to the user's VeloxQ account
-1. Formulate the problem as a QUBO or Ising model
-2. Submit, wait, and fetch the result
-3. Decode the solution back into the user's domain and verify it
-4. Present the result, then offer a visual report
+Do steps 0 to 4 in order. Each one fails faster and cheaper than the next.
 
 ## Step 0: Check the connection
 
