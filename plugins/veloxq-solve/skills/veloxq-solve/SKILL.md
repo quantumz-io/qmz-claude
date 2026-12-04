@@ -246,35 +246,31 @@ example) and never submit in a loop.
 
 ## Step 3: Decode and verify
 
-Never hand the user raw spins. Decode and check in a script and keep it:
-step 4 extends the same script to build the report's view. On claude.ai run
-it with code execution. Using your index mapping from step 1 and the
-document `get_result` returned (saved as `result.json` in Claude Code), or
-the SDK's `SampleSet` for a large model:
+Never hand the user raw spins. Decode and check in a script and keep it,
+because step 4 extends it into the report's view. On claude.ai run it with
+code execution. It reads the mapping of step 1 and the result of step 2
+(`result.json` in Claude Code, with the long samples of an uploaded model
+in the `samples_file` it names).
 
-1. Decode the best sample(s) into the original domain (which items are in the
-   knapsack, the tour order, the color of each node...).
-2. **Check every hard constraint against the decoded solution.** Penalty
-   encodings make constraint violations *unlikely*, not impossible. If a
-   constraint is violated, say so, raise the penalty weight (see the
-   reference), and resubmit once.
-3. Report the objective in the user's terms (cut size, sum difference, tour
-   length), not the raw Ising energy. Mention the energy only as supporting
-   detail.
-4. State how many of the returned samples achieved the best value — near-ties
-   are useful signal for the user.
-5. Degeneracy sanity check: if several returned samples share one energy but
-   decode to *different* user-facing objectives (different imbalances, cut
-   sizes...), the encoding lost information — a dropped linear term or wrong
-   vartype. `get_result` flags this in `warnings`. Stop and fix the
-   formulation; do not present the nicest-looking decode as the answer.
+1. Decode the best samples into the user's domain (the items in the
+   knapsack, the tour order, the color of each node), under the user's
+   names and numbering. Input numbered from 1 is answered numbered from 1,
+   never with the indices of the spec.
+2. **Check every hard constraint against the decoded solution.** Penalties
+   make violations unlikely, not impossible. If a constraint is violated,
+   say so, raise the penalty weight (see the reference) and resubmit once.
+3. Compute the objective in the user's terms (cut size, sum difference,
+   tour length). The raw energy is supporting detail only.
+4. Count how many of the returned samples reached the best value.
+5. Degeneracy check. If samples of one energy decode to different
+   user-facing objectives, the encoding lost information, such as a dropped
+   linear term or a wrong vartype. `get_result` flags this in `warnings`.
+   Stop and fix the formulation, and do not present the nicest-looking
+   decode as the answer.
 
-These five checks are the whole of verification, and they are sufficient
-evidence to report the result as done. Do not additionally re-solve the
-problem by another method (brute force, DP, exact enumeration) to confirm
-optimality: the platform returns its best samples, and points 3–5 establish
-that the reported solution is feasible and its objective is computed
-correctly.
+These five checks are the whole of verification and suffice to report the
+result as done. Do not re-solve the problem by another method to confirm
+optimality.
 
 ## Step 4: Present the result, then offer the report
 
@@ -283,8 +279,8 @@ and in the user's terms:
 
 1. One sentence with the answer: the objective value and whether the solution
    is feasible.
-2. The solution as a compact table or list (which nodes on which side, which
-   items taken, the tour order). Summarize a solution too long to list.
+2. The solution as a compact table or list, in the user's names and
+   numbering. Summarize a solution too long to list.
 3. The constraint checks, one line each, marked ✓ or ✗.
 4. How many samples reached the best value, with the raw energy as supporting
    detail.
