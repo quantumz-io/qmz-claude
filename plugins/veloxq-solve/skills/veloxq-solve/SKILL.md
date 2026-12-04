@@ -54,12 +54,17 @@ Do steps 0 to 4 in order. Each one fails faster and cheaper than the next.
 
 ## Step 0: Check the connection
 
-Call `account` before any formulation work.
+Call `account` before any formulation work. Do not call `list_solvers` or
+submit anything before it answers.
 
-- It answers: proceed. The answer also shows the balance and the quota. The
-  platform accepts a job when either is positive, drawing on quota first and
-  then on balance. Only when both are zero, tell the user before submitting,
-  since the platform refuses the job.
+- **It answers.** The first time in a conversation, tell the user in one
+  line which account the solve runs on, with `user.email`, the active group
+  (`quota.group`), its quota and the balance. Quota is solver time in
+  milliseconds, so give it in hours, minutes or seconds. For example:
+  "Connected to VeloxQ as ada@example.com in group `lab`, with 352 h of
+  quota and a balance of 0.02 USD." Do not name the account or group again
+  in this conversation. When quota and balance are both zero, tell the user
+  that the platform will refuse the job.
 - It fails with a 401, or the call is refused for want of authentication:
   the connection to the user's account is missing or ended. In Claude Code
   tell the user to run `/mcp`, select the `veloxq` server and authenticate;
@@ -73,8 +78,6 @@ Call `account` before any formulation work.
   `mcp.veloxq.com`. On claude.ai the VeloxQ connector is not added or not
   enabled in this conversation: tell the user to add it under
   Settings → Connectors and enable it, then stop.
-
-Do not call `list_solvers` or submit anything before `account` answers.
 
 ## Step 1: Formulate as QUBO or Ising
 
