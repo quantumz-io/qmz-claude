@@ -139,7 +139,7 @@ Claude Code connects to it when the plugin loads. Its tools are named
 | `account` | The account's balance, quota and groups |
 | `session_token` | The connection's access token, for the VeloxQ SDK on this machine |
 | `list_solvers` | Solvers with their parameter schemas, costs and backends |
-| `submit_job` | Start a job on an inline QUBO or Ising model, or on a file uploaded with the SDK, and wait up to 30 s for it to end |
+| `submit_job` | Start a job on an inline QUBO or Ising model, optionally with initial states for the solver, or on a file uploaded with the SDK, and wait up to 30 s for it to end |
 | `get_job` | Status, timeline, cost and parameters of a job, optionally following it for up to 30 s until it ends, starts running, or the wait is over |
 | `get_result` | The best samples of a finished job, with objectives recomputed locally |
 | `report` | The visual report of a solve, downloaded as one HTML file |

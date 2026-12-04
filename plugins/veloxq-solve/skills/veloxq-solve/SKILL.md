@@ -217,6 +217,18 @@ distinct samples), `warnings` and `energy_check`. In Claude Code save it as
 fit either, when more samples are needed, and always for a job submitted by
 `file_id`.
 
+**Initial states.** When the user gives starting states for the solver,
+such as a known assignment or the best sample of an earlier job, pass them
+to `submit_job` as `initial_states`. Pass only states the user supplies or
+samples of an earlier VeloxQ job, since computing one with a local
+heuristic is a local solve. `initial_states` is a list of states with n
+integers each in the model's domain (0 and 1 for a QUBO, -1 and +1 for an
+Ising model), mapped through the same variable
+mapping and convention as the model. A single state is `[[...]]`. Pass the
+states as they are, without padding or repeating them to match `num_rep`.
+`model.num_initial_states` in the answer confirms how many were stored.
+States for an uploaded model go into its upload.
+
 **Budget.** Every submission is a real job on shared hardware, charged to
 the user's quota and then balance. Budget one submission for a small
 problem, resubmit only deliberately (after raising a penalty weight, for
