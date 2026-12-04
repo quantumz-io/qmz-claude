@@ -139,8 +139,8 @@ Claude Code connects to it when the plugin loads. Its tools are named
 | `account` | The account's balance, quota and groups |
 | `session_token` | The connection's access token, for the VeloxQ SDK on this machine |
 | `list_solvers` | Solvers with their parameter schemas, costs and backends |
-| `submit_job` | Start a job on an inline QUBO or Ising model, or on a file uploaded with the SDK |
-| `get_job` | Status, timeline, cost and parameters of a job, optionally waiting for it to end |
+| `submit_job` | Start a job on an inline QUBO or Ising model, or on a file uploaded with the SDK, and wait up to 30 s for it to end |
+| `get_job` | Status, timeline, cost and parameters of a job, optionally following it for up to 30 s until it ends, starts running, or the wait is over |
 | `get_result` | The best samples of a finished job, with objectives recomputed locally |
 | `report` | The visual report of a solve, downloaded as one HTML file |
 | `list_jobs`, `job_logs`, `cancel_job` | Inspect and control jobs |
@@ -168,8 +168,15 @@ Ising, annealing, or VeloxQ directly. Claude then:
 2. Formulates the problem as a QUBO or Ising model, using a catalog of
    standard encodings (`skills/veloxq-solve/references/qubo-formulations.md`)
    with guidance on penalty-weight selection.
-3. Submits the model with `submit_job`, follows it with `get_job` and
-   fetches the samples with `get_result`. Models are given as JSON
+3. Submits the model with `submit_job`, which waits up to 30 s and returns
+   the status, times and cost of a job that ended in that time. While the
+   job waits in the backend's queue or runs, Claude says which of the two
+   it is and what the wait depends on. A job still unfinished after 30 s
+   moves to the background as an MCP task. Claude Code follows it, `/tasks`
+   shows its live state with the platform's status message, the
+   conversation stays free, and Claude reports when the job stops.
+   Elsewhere Claude follows the job with `get_job`. The samples of a
+   completed job come from `get_result`. Models are given as JSON
    coefficient lists or matrices, up to 20,000 coefficients. A larger model
    is uploaded from this machine with the VeloxQ SDK and the connection's
    own access token, then submitted by file id. The energies of returned

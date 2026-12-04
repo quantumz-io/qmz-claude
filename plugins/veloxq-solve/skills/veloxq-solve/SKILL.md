@@ -50,6 +50,12 @@ claude.ai differ in two places:
 - The user authenticates from `/mcp` in Claude Code and from the
   connector's settings on claude.ai.
 
+**Keep the user informed.** The user sees only the text of your reply, not
+tool results or your reasoning. Every solve, however small, includes as
+reply text the account line (step 0), the line before each `submit_job`
+(2a), the status lines while a job is unfinished and when it completes
+(step 2), and the cost in the answer (step 4).
+
 Do steps 0 to 4 in order. Each one fails faster and cheaper than the next.
 
 ## Step 0: Check the connection
@@ -122,31 +128,99 @@ dense square matrix. `linear` is a list or an `{"i": value}` map, and may be
 omitted. An inline spec is limited to 20,000 coefficients, indices below
 100,000 and a matrix of at most 500 rows.
 
-1. `submit_job` with `spec` set to the model (up to 20,000 coefficients) or,
-   for a larger model in Claude Code, `file_id` set to the id of the file
-   uploaded with the SDK (see "Large models" below). It returns a
-   `job_id` at once. Leave `solver`, `backend` and `parameters` at their
-   defaults unless the user asks otherwise: the defaults prioritize solution
-   quality. `list_solvers` shows the parameter names and ranges when the
-   user wants control, for example `{"numRep": 512}`.
-2. `get_job` with the `job_id` and `wait_seconds` 60, the longest wait the
-   server allows. It returns when the job ends or the time is up; repeat it
-   while `finished` is false. Most jobs end within a minute.
-3. `get_result` with the `job_id`, the same `spec`, and `top` 5. The tool
-   recomputes every returned sample's objective locally with dimod and
-   checks it against the platform's energies, so the answer you relay does
-   not depend on the platform's energy bookkeeping. A mismatch beyond a
-   constant offset is an error, not a result. The answer holds
-   `best_sample` (indexed by variable), `best_objective`, `num_samples`,
-   `num_samples_at_best`, `top` (the best distinct samples), `warnings`
-   and `energy_check`. In Claude Code save the answer as `result.json` for
-   the decode script of step 3. A job submitted by `file_id` is read with
-   the SDK instead (see "Large models").
+**2a. Submit.** A `submit_job` call is never the first thing in a reply.
+One line of reply text comes before it and says what is being submitted, as
+the problem in the user's terms and the size of the model. For example:
+"Submitting your 30-node max-cut as an Ising model with 30 spins and 81
+couplings." Then call `submit_job` with `spec` or `file_id` and
+`wait_seconds` 30. Leave `solver`, `backend` and `parameters` at their
+defaults, which favor solution quality, unless the user asks otherwise.
+`list_solvers` shows the parameter names and ranges, for example
+`{"num_rep": 512}`. `account_queue_capacity_left` in the answer is the
+account's allowance for more waiting jobs. Never relay it as a queue
+position. The call ends in one of three ways.
 
-Each submission is a real job on shared hardware charged to the user's
-quota and then balance. Budget one submission for small problems, and only
-resubmit deliberately (e.g. after raising a penalty weight). Never submit in
-a loop.
+- **The job ended** (`finished` true). For a completed job write the
+  completion line below and go to 2c. A failed or canceled job has no
+  result, so read `job_logs`.
+- **The call moved to the background as a task** (main conversation of
+  Claude Code). Claude Code follows the job, shows it under `/tasks` and
+  delivers the `submit_job` answer when the job ends. Tell the user where
+  the job is, that it is followed in the background, that they can keep
+  working and that you will report when it stops. Then end the turn or go
+  on with other work the user asked for. Do not call `get_job` with
+  `wait_seconds` for this job. Do not stop the task unless the user asks to
+  cancel the job, because stopping the task cancels the job. When the
+  answer arrives, act on it in that same turn without waiting to be asked.
+  It is the answer of a job that ended, so handle it as in the first case.
+- **The time is up** (`finished` false and `wait_ended_by` `time_up`, on
+  claude.ai, in a subagent or in a headless run). Go on to 2b.
+
+**Status lines.** While the job is unfinished, in the last two cases and
+throughout 2b, write to the user before anything else. Give the job's
+phase, its backend and how long it has been in the phase (`pending_seconds`
+or `running_seconds` in `statistics`), with the job id the first time. The
+first time the job is seen in a phase, add what that phase depends on.
+After that one line is enough.
+
+- **Pending** (`status` `created` or `pending`). The job waits for a free
+  slot on its backend. For example: "The job is waiting for a free slot on
+  `veloxq_h100_1`. How long that takes depends on the backend's traffic
+  right now, and queueing adds no cost."
+- **Running.** The time grows with the trajectories (`num_rep`) and steps
+  (`num_steps`) in `parameters` and with the variables and couplings in
+  `model`, which for an uploaded model are in the output of
+  `large_model.py upload`. For example: "The job is running. The solver
+  follows 4,096 trajectories over 5,000 steps on a model with 80,000
+  variables and 1.2 million couplings, and the running time grows with each
+  of these numbers."
+- **Any other status.** Relay `status` as it is.
+
+Report every status change in the turn you learn of it, and quote
+`status_message` whenever it is not null.
+
+**Completion line.** Once the job has completed, whether `submit_job`,
+`get_job` or the background task says so, tell the user in one line before
+the next tool call, with the job id, solver and backend and what you check
+next. For example: "Job `3f9c2a1e` completed on
+`veloxq_h100_1` with solver VeloxQ. Next I decode the samples and check
+every edge of the coloring."
+
+The platform gives no queue position and no estimate. Never call a wait
+slow, delayed, stuck or longer than usual, and never promise a finishing
+time. A wait is no reason to cancel or resubmit. A second submission is a
+second charged job that joins the queue behind the first, and the first
+keeps its place and its result even if the conversation ends. Another
+backend has its own queue and cost, so moving the job there is the user's
+choice and never a promised speedup. When the user asks what the job is
+doing or why it takes long, answer from its phase and from `job_logs`,
+which names the job's stage and costs nothing.
+
+**2b. Follow.** Call `get_job` with the `job_id`, `wait_seconds` 30 and
+`last_status` set to the `status` in the last answer you saw for the job,
+so that no change between two calls is missed. Repeat until `finished` is
+true, with a status line before each call. After the third unfinished
+answer in the same phase, call `job_logs` once with `tail` 5 and put the
+stage of its last entry into the line. After the fifth, tell the user that
+they can leave and come back for the result, and give the job id. From then
+on write a line only on every fifth call while nothing changes.
+
+**2c. Fetch.** `get_result` is the only tool that returns samples. Call it
+with the `job_id`, the same `spec` and `top` 5. It recomputes every
+returned sample's objective from the `spec` and checks it against the
+platform's energies. A mismatch is an error, not a result (see
+"Troubleshooting"). The answer holds `best_sample` (indexed by variable),
+`best_objective`, `num_samples`, `num_samples_at_best`, `top` (the best
+distinct samples), `warnings` and `energy_check`. In Claude Code save it as
+`result.json`. When the answer is refused as too large, call again with
+`top` 1. Read the result with `large_model.py result` when that does not
+fit either, when more samples are needed, and always for a job submitted by
+`file_id`.
+
+**Budget.** Every submission is a real job on shared hardware, charged to
+the user's quota and then balance. Budget one submission for a small
+problem, resubmit only deliberately (after raising a penalty weight, for
+example) and never submit in a loop.
 
 **Large models** (above 20,000 coefficients) are uploaded from the user's
 machine with the VeloxQ SDK and the connection's own access token. This
