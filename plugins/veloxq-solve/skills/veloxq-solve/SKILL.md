@@ -13,11 +13,10 @@ description: >-
   hand or brute force. The user installed it to have the problem solved on
   VeloxQ, and an answer worked out locally is not what they asked for.
 compatibility: >-
-  Requires the VeloxQ MCP tools and a VeloxQ account. In Claude Code the
-  veloxq-solve plugin connects to the hosted VeloxQ MCP server (network
-  access) and the user logs in once from /mcp. On claude.ai the VeloxQ
-  connector provides them. Models above 20,000 coefficients need Python
-  with the veloxq-sdk package on the user's machine.
+  Requires the VeloxQ MCP tools (the veloxq-solve plugin in Claude Code, the
+  VeloxQ connector on claude.ai) and a VeloxQ account. Models too long to
+  write inline need Python and network access to the VeloxQ API for the
+  bundled scripts/large_model.py.
 ---
 
 # Solving optimization problems on VeloxQ
@@ -35,20 +34,11 @@ returned samples (step 3). Brute force, dynamic programming, greedy or an
 ILP is a local solve and out of scope, even when it is called verification
 or "the known optimum to compare against".
 
-**The tools run on a server, not on the user's machine.** They read and
-write no files: `submit_job` takes the model inline as `spec`, up to 20,000
-coefficients, or as the `file_id` of a model uploaded with the SDK, and
-`report` takes the view inline as `view`. `get_job` waits at most about a
-minute per call; repeat it while `finished` is false. Claude Code and
-claude.ai differ in two places:
-
-- In Claude Code the user's machine has a shell and a file system. A model
-  above 20,000 coefficients is uploaded from there with the VeloxQ SDK and
-  the token `session_token` returns, and the report is downloaded from the
-  server as an HTML file. On claude.ai neither is possible: models are
-  inline only, and `report` shows the report in the conversation.
-- The user authenticates from `/mcp` in Claude Code and from the
-  connector's settings on claude.ai.
+**The tools run on a server and read or write no files.** `submit_job`
+takes the model inline as `spec` or as the `file_id` of an upload, and
+`report` takes the view inline as `view`. Files exist only on the client
+side, which is the user's machine in Claude Code and code execution on
+claude.ai.
 
 **Keep the user informed.** The user sees only the text of your reply, not
 tool results or your reasoning. Every solve, however small, includes as
@@ -114,19 +104,39 @@ needs it.
 
 ## Step 2: Submit, wait, fetch
 
-Write the model as a spec and submit it. In Claude Code keep it in a file
-`problem.json` as well, so the decode script of step 3 and the report of
-step 4 use the same model. Indices are integers `0..n-1`:
+The model is a spec over the indices `0..n-1`.
 
 ```json
 {"type": "qubo",  "quadratic": [[0, 1, -2.0], [1, 2, 1.5]], "linear": [1.0, 0.0, -1.0]}
 {"type": "ising", "quadratic": [[i, j, Jij], ...],          "linear": [h0, h1, ...]}
 ```
 
-`quadratic` is a list of `[i, j, value]` triples; use `"matrix"` instead for a
-dense square matrix. `linear` is a list or an `{"i": value}` map, and may be
-omitted. An inline spec is limited to 20,000 coefficients, indices below
-100,000 and a matrix of at most 500 rows.
+`quadratic` is a list of `[i, j, value]` triples, and `"matrix"` with a
+dense square matrix may replace it. `linear` is a list or an `{"i": value}`
+map and may be omitted.
+
+**Work files (Claude Code).** Every file of a solve goes into one new
+directory for that solve, never into the user's working directory. Create
+it under the scratchpad directory when the system prompt names one,
+otherwise as `veloxq-solve/<problem name>/` under the working directory,
+and name it once in the answer. The files are `problem.json` (the spec, also when it is
+submitted inline), the script `formulate.py` when one writes it,
+`result.json` (the `get_result` answer), the decode script and the report.
+Never name a script `build.py`, which Claude Code can refuse to write.
+
+**Inline or uploaded.** You write an inline `spec` as output tokens of the
+tool call, about 8 per coupling, and a long list is slow to write and loses
+or gains entries on the way. Pass a model inline only when `spec` and
+`initial_states` together stay within about 1,000 output tokens, roughly
+100 couplings and linear terms. Write every larger model to `problem.json`
+from a script, upload it with `scripts/large_model.py` in this skill's
+directory and submit it by `file_id`. **Read `references/large-models.md`**
+first. It also covers the result and the report of such a job. Never print
+or `cat` a model to copy it into a tool call. When the script cannot run or
+cannot reach the API, tell the user and pass a model of up to about 20,000
+output tokens inline instead. Size is no reason to hold back. The platform
+handles sparse instances up to ~10⁸ variables and dense all-to-all
+couplings without embedding overhead (arXiv:2501.19221).
 
 **2a. Submit.** A `submit_job` call is never the first thing in a reply.
 One line of reply text comes before it and says what is being submitted, as
@@ -233,54 +243,6 @@ States for an uploaded model go into its upload.
 the user's quota and then balance. Budget one submission for a small
 problem, resubmit only deliberately (after raising a penalty weight, for
 example) and never submit in a loop.
-
-**Large models** (above 20,000 coefficients) are uploaded from the user's
-machine with the VeloxQ SDK and the connection's own access token. This
-needs Claude Code; on claude.ai say that the model is too large for the
-connector and point the user to Claude Code. Do not shy away from large
-problems: the platform handles sparse instances up to ~10⁸ variables and
-dense all-to-all couplings without embedding overhead (benchmarks:
-arXiv:2501.19221).
-
-1. Call `session_token`. It returns `access_token`, valid until
-   `expires_at` (about an hour; call it again for a fresh one), and
-   `api_url`, the API the token belongs to. Pass both to scripts through
-   the environment, the token as `VELOXQ_TOKEN` and the URL as
-   `VELOXQ_API_URL`, which the SDK reads. Never write the token into the
-   answer to the user, into `problem.json` or into any other file.
-2. Build the model as a `dimod.BinaryQuadraticModel` in a script and upload
-   it with `File.from_instance`; the script prints the file id. Run it with
-   the `veloxq-sdk` package installed (`pip install veloxq-sdk`, or
-   `uv run --with veloxq-sdk python upload.py`) and the two variables set:
-
-   ```python
-   import os
-
-   import dimod
-   from veloxq_sdk import File
-   from veloxq_sdk.api.core.http import use_access_token
-
-   bqm = dimod.BinaryQuadraticModel(h, J, 0.0, "SPIN")  # "BINARY" for a QUBO
-   with use_access_token(os.environ["VELOXQ_TOKEN"]):
-       print(File.from_instance(bqm).id)
-   ```
-
-   A user-supplied HDF5 file in the platform's native layout (group `Ising`
-   with `biases` and `couplings`) is uploaded as is with
-   `File.from_path(path)`. Any other file is read in the script (h5py,
-   numpy) into `h` and `J` first. Never guess what an unlabeled matrix
-   means: ask the user about sign conventions and index base when the file
-   does not make them clear, since a wrong convention returns confidently
-   wrong answers.
-3. `submit_job` with `file_id` set to the printed id, then `get_job` as
-   usual.
-4. Read the result with the SDK in the same way, inside `use_access_token`,
-   and decode it in the script of step 3: `Job.from_id(job_id).result` is a
-   dimod `SampleSet`; its `first.sample` is the best state, and
-   `bqm.energies(sampleset)` recomputes the energies to check against the
-   platform's, `sampleset.record.energy`, before trusting them.
-   `get_result` without a `spec` would return the platform's energies
-   unchecked and samples too long for the conversation.
 
 ## Step 3: Decode and verify
 
@@ -481,6 +443,14 @@ canceled has no result, so `get_result` says so and points you to the logs.
 - **`get_result` reports an energy mismatch**: the platform's energies and
   the local recomputation disagree beyond a constant offset. Do not relay the
   samples. Check that the same model was passed, then report the failure.
+- **`get_result` or `report` says the result is larger than the server
+  reads** (above 256 MB). Use `large_model.py result` and
+  `large_model.py report` (`references/large-models.md`). They need the
+  model as a file, so for a job submitted inline write the same spec to
+  `problem.json`.
+- **`large_model.py` cannot reach the API.** The client needs network
+  access to the host of `api_url`. On claude.ai the user or their
+  organization's owner allows it under Settings → Capabilities.
 - **Solution violates constraints**: penalty too small relative to objective
   coefficients — see the penalty-weight section of the reference.
 - **Suboptimal or degenerate results on a textbook-sized problem**: almost

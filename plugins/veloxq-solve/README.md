@@ -137,7 +137,7 @@ Claude Code connects to it when the plugin loads. Its tools are named
 | Tool | Purpose |
 | --- | --- |
 | `account` | The account's balance, quota and groups |
-| `session_token` | The connection's access token, for the VeloxQ SDK on this machine |
+| `session_token` | The connection's access token, for the skill's SDK upload script |
 | `list_solvers` | Solvers with their parameter schemas, costs and backends |
 | `submit_job` | Start a job on an inline QUBO or Ising model, optionally with initial states for the solver, or on a file uploaded with the SDK, and wait up to 30 s for it to end |
 | `get_job` | Status, timeline, cost and parameters of a job, optionally following it for up to 30 s until it ends, starts running, or the wait is over |
@@ -176,10 +176,13 @@ Ising, annealing, or VeloxQ directly. Claude then:
    shows its live state with the platform's status message, the
    conversation stays free, and Claude reports when the job stops.
    Elsewhere Claude follows the job with `get_job`. The samples of a
-   completed job come from `get_result`. Models are given as JSON
-   coefficient lists or matrices, up to 20,000 coefficients. A larger model
-   is uploaded from this machine with the VeloxQ SDK and the connection's
-   own access token, then submitted by file id. The energies of returned
+   completed job come from `get_result`. A model of up to about 100
+   couplings and linear terms is
+   given inline as JSON coefficient lists or matrices. A larger model
+   is uploaded by the skill's `scripts/large_model.py` with the VeloxQ SDK
+   and the connection's own access token, then submitted by file id. The
+   same script reads the result of such a job, and initial states for a
+   large model go into its upload. The energies of returned
    samples are recomputed locally instead of being trusted from the platform.
 4. Decodes the best samples back into the problem's own terms and checks
    every hard constraint before reporting.
@@ -187,7 +190,10 @@ Ising, annealing, or VeloxQ directly. Claude then:
    yes the `report` tool renders one HTML page with figures of the decoded
    solution (the partitioned graph, the packed knapsack, the tour, the
    schedule), the constraint checks, the distribution of sample objectives,
-   and the model's coupling graph in its best state. The page loads nothing
+   and the model's coupling graph in its best state. For a model uploaded
+   by file id the script computes those numbers on the user's machine and
+   uploads them as a small summary file, so the server reads neither the
+   result nor the model. The page loads nothing
    from the network and follows the viewer's light or dark theme. In Claude
    Code Claude downloads the page from the server as a self-contained file
    and hands it over as a link: a private Claude artifact if the user chose
@@ -238,8 +244,10 @@ A large instance:
 
 - Network access to `mcp.veloxq.com` and a browser for the one-time consent
 - A VeloxQ account
-- Python with the [veloxq-sdk](https://pypi.org/project/veloxq-sdk/)
-  package, only for models above 20,000 coefficients
+- Python, only for models above about 100 couplings and linear terms and
+  results too large for one answer. `uv run scripts/large_model.py`
+  installs the [veloxq-sdk](https://pypi.org/project/veloxq-sdk/) package
+  itself. Without uv it is installed with `pip install veloxq-sdk`.
 
 Claude Code identifies itself to the VeloxQ API with the OAuth client ID
 metadata document Anthropic hosts for it,
@@ -250,8 +258,10 @@ two metadata documents, Claude's and Claude Code's.
 ## Using it on claude.ai
 
 claude.ai reaches the same server as a custom connector. The skill is
-uploaded separately and needs the connector. On claude.ai models are inline
-only and the report is shown in the conversation as an MCP App.
+uploaded separately and needs the connector. On claude.ai the report is
+shown in the conversation as an MCP App, and large models are uploaded by
+`scripts/large_model.py` in code execution, which needs network access to
+the VeloxQ API.
 
 ### Adding the connector and the skill
 
