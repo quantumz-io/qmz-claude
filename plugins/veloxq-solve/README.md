@@ -114,7 +114,8 @@ Run each command on its own in a Claude Code session.
   /plugin install veloxq-solve@quantumz
   ```
 
-- Connect the `veloxq` server: run `/mcp`, select `veloxq` and authenticate.
+- Connect the `veloxq` server: run `/mcp`, select `veloxq` and authenticate,
+  or ask Claude to connect to VeloxQ, which starts the same login.
   The VeloxQ consent page opens in the browser. Sign in, click Allow, and
   return to the terminal.
 
@@ -160,8 +161,10 @@ coloring, number partitioning, knapsack, TSP/routing, scheduling, maximum
 independent set, portfolio selection, spin glasses, or mentions QUBO,
 Ising, annealing, or VeloxQ directly. Claude then:
 
-1. Checks with `account` that the tools reach the user's account, and
-   points the user to `/mcp` to authenticate when they do not.
+1. Checks with `account` that the tools reach the user's account. When
+   they do not, Claude starts the login from the conversation with the
+   `authenticate` tool Claude Code offers for the server, and the user
+   approves the consent page in the browser. `/mcp` does the same by hand.
 2. Formulates the problem as a QUBO or Ising model, using a catalog of
    standard encodings (`skills/veloxq-solve/references/qubo-formulations.md`)
    with guidance on penalty-weight selection.

@@ -65,19 +65,23 @@ submit anything before it answers.
   quota and a balance of 0.02 USD." Do not name the account or group again
   in this conversation. When quota and balance are both zero, tell the user
   that the platform will refuse the job.
-- It fails with a 401, or the call is refused for want of authentication:
-  the connection to the user's account is missing or ended. In Claude Code
-  tell the user to run `/mcp`, select the `veloxq` server and authenticate;
-  the browser opens the VeloxQ consent page and one approval connects the
-  account. On claude.ai the user reconnects the VeloxQ connector under
-  Settings → Connectors. Approval happens in the browser; **never ask the
-  user for a password, token or key in the conversation.**
-- The VeloxQ tools are not available at all. In Claude Code the server is
-  not connected: tell the user to check `/mcp`, where the `veloxq` server
-  shows its state, and that the machine needs network access to
-  `mcp.veloxq.com`. On claude.ai the VeloxQ connector is not added or not
-  enabled in this conversation: tell the user to add it under
-  Settings → Connectors and enable it, then stop.
+- **It fails with a 401, is refused for want of authentication, or the
+  server offers only `authenticate` and `complete_authentication`.** The
+  connection is missing or ended. In Claude Code call `authenticate`, give
+  the user the authorization URL it returns and ask them to approve the
+  VeloxQ consent page in their browser. The tools then appear by themselves
+  and you go on with `account`. When the browser ends on a `localhost` page
+  that does not load, the user pastes that page's URL and you pass it to
+  `complete_authentication`. If the user declines the call, do not retry
+  it. Tell them to run `/mcp`, select the `veloxq` server and authenticate
+  there. On claude.ai the user reconnects the VeloxQ connector under
+  Settings → Connectors. **Never ask the user for a password, token or key
+  in the conversation.**
+- **No VeloxQ tool is available, not even `authenticate`.** Tell the user
+  and stop. In Claude Code `/mcp` shows the state of the `veloxq` server,
+  and the machine needs network access to `mcp.veloxq.com`. On claude.ai
+  the connector must be added under Settings → Connectors and enabled in
+  this conversation.
 
 ## Step 1: Formulate as QUBO or Ising
 
@@ -380,21 +384,12 @@ canceled has no result, so `get_result` says so and points you to the logs.
 
 ## Troubleshooting
 
-- **A 401, or calls refused for want of authentication**: the connection
-  ended (the user disconnected the application from their account, or the
-  tokens expired). In Claude Code the user authenticates again from
-  `/mcp`; on claude.ai they reconnect the VeloxQ connector under
-  Settings → Connectors. **Never ask the user to paste a token or password
-  into the conversation.**
+- **A 401, calls refused for want of authentication, or missing VeloxQ
+  tools.** Follow step 0, also in the middle of a solve.
 - **A 403 that names a missing scope**: the connection was approved with
   fewer permissions than the action needs. The user disconnects and
   authenticates again (`/mcp` in Claude Code, the connector settings on
   claude.ai) so the consent page lists every scope.
-- **The VeloxQ tools are missing**: in Claude Code the server is not
-  connected. The user checks `/mcp`, where the `veloxq` server shows its
-  state; a failing connection usually means no network access to
-  `mcp.veloxq.com`. On claude.ai the connector is not added or not enabled
-  for the conversation.
 - **422 "Insufficient balance"** or **"account is not verified"**: the
   platform refuses the job. Relay the message; `account` shows the balance.
 - **429 with a retry hint**: the account's job queue is full. Wait the
