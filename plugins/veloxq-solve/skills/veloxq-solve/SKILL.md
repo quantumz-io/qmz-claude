@@ -290,23 +290,27 @@ follows.
    answer.
 6. The report question of part 2.
 
-**2. The closing question offers the report.**
-Every answer ends with it, whether the solution is feasible or not:
+**2. Then ask whether to build the report**, whether the solution is
+feasible or not.
 
-- In Claude Code: "Would you like a visual report of this solution? I can
-  publish it as a private page on claude.ai, or save it as a local HTML
-  file."
-- On claude.ai: "Would you like a visual report of this solution? I can
-  show it here."
+- In Claude Code ask with the AskUserQuestion tool, in the same turn and
+  only after the full answer is written as reply text. The question is
+  "Would you like a visual report of this solution?" with the result named
+  in a few words, because the dialog can cover the answer. The options are
+  "Private page on claude.ai", "Local HTML file" and "No report".
+- Where that tool is not available (a subagent, a headless run), ask in
+  plain text as the last line of the answer and end the turn: "Would you
+  like a visual report of this solution? I can publish it as a private page
+  on claude.ai, or save it as a local HTML file."
+- On claude.ai ask in plain text in the same way: "Would you like a visual
+  report of this solution? I can show it here."
 
-Ask it in plain text as the last line of the answer, then end the turn. Do
-not use a question tool for it: a tool call takes the place of the answer,
-and the user is then asked about a result they have not seen. Do not build
-the view or call `report` in the same turn, even in a run where nobody
-may answer. Skip the question only when the request explicitly asked for a
-visual output (a chart, plot, figure, or visual report): then give the answer
-and build the report in the same turn. Do not ask again about a solution the
-user already declined a report for.
+Do not build the view or call `report` before the user has answered, even
+in a run where nobody may answer. Skip the question in two cases only. When
+the request explicitly asked for a visual output (a chart, plot, figure or
+visual report), build the report in the same turn as the answer. Once the
+user has declined a report in this conversation, build one only when they
+ask.
 
 **3. On yes, build the view** by extending the decode script from step 3,
 so the report shows the same checks and numbers as the answer, under the same
