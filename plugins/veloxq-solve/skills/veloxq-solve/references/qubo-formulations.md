@@ -1,10 +1,9 @@
 # QUBO/Ising formulations
 
 How to encode a discrete optimization problem for VeloxQ. The canonical survey
-is Lucas, "Ising formulations of many NP problems" (Front. Physics 2, 2014);
-the platform's own benchmark record is "VeloxQ: A Fast and Efficient QUBO
-Solver" (arXiv:2501.19221). This file covers the encodings you will actually
-need, plus the penalty-weight craft that papers gloss over.
+is Lucas, "Ising formulations of many NP problems" (Front. Physics 2, 2014).
+The platform's benchmark record is "VeloxQ: A Fast and Efficient QUBO
+Solver" (arXiv:2501.19221).
 
 ## Contents
 
@@ -21,11 +20,9 @@ need, plus the penalty-weight craft that papers gloss over.
 - **QUBO**: minimize `x^T Q x` with `x_i ∈ {0,1}`. Diagonal `Q_ii` are linear
   terms (since `x_i^2 = x_i`).
 - **Ising**: minimize `Σ_i h_i s_i + Σ_{i<j} J_ij s_i s_j` with `s_i ∈ {-1,+1}`.
-- Conversion: `x = (s + 1)/2`. Don't do this by hand: submit the spec with
-  `"type"` set to the vartype you formulated in, and the platform converts.
-  But remember which vartype *you* formulated in when decoding.
-
-Maximization: negate the objective. VeloxQ minimizes.
+- Conversion: `x = (s + 1)/2`. The platform converts, so set the spec's
+  `"type"` to the vartype you formulated in and decode in that same vartype.
+- VeloxQ minimizes. Negate an objective that is to be maximized.
 
 ## 2. The general recipe
 
@@ -171,14 +168,12 @@ otherwise the energy counts unsatisfied clauses.
 
 ## 6. Decoding and verification checklist
 
-After every job, against the *decoded* solution:
+The constraint and objective checks of SKILL.md step 3, by constraint type
+and against the *decoded* solution:
 
 1. One-hot groups: exactly one 1 per group? (coloring, TSP)
 2. Conflict constraints: zero violated edges/pairs? (MIS, coloring)
 3. Capacity/equality constraints: recompute the sums with the original data.
 4. Objective: recompute in original terms (cut weight, tour length, value sum)
-   directly from the user's data — never derive it from the Ising energy by
-   arithmetic on offsets; that path is where sign and constant errors hide.
-5. Report violations honestly. An infeasible "best" sample is a formulation
-   or penalty-weight problem, and saying so is more useful than a polished
-   wrong answer.
+   directly from the user's data. Never derive it from the Ising energy by
+   arithmetic on offsets, where sign and constant errors hide.
