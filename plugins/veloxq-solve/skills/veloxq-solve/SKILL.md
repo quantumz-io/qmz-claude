@@ -85,31 +85,26 @@ submit anything before it answers.
 
 ## Step 1: Formulate as QUBO or Ising
 
-The platform accepts:
+The platform minimizes either form and converts QUBO to Ising itself, so
+formulate in the natural one and do not convert by hand.
 
-- **Ising**: minimize `E(s) = Σ h_i s_i + Σ J_ij s_i s_j` over spins `s_i ∈ {-1,+1}`
-- **QUBO**: minimize `x^T Q x` over binaries `x_i ∈ {0,1}`
+- **Ising**: `E(s) = Σ h_i s_i + Σ J_ij s_i s_j` over spins `s_i ∈ {-1,+1}`
+- **QUBO**: `x^T Q x` over binaries `x_i ∈ {0,1}`
 
-The platform converts QUBO→Ising itself, so formulate in whichever form is
-natural and don't convert by hand. Objectives with cubic or higher terms
-(SAT clauses, three-way interactions) are still solvable: quadratize them
-with auxiliary variables — see the "Higher-order terms" section of the
-reference.
+Use a `Q` or `h`/`J` that the user provides as it is. Any other problem
+must be encoded, with decisions as binary variables and the objective and
+hard constraints as quadratic penalty terms. **Read
+`references/qubo-formulations.md`** for the standard encodings (max-cut,
+number partitioning, coloring, knapsack, TSP, independent set, vertex
+cover, MAX-3-SAT), the penalty weights, and the quadratization that makes
+objectives with cubic or higher terms (SAT clauses, three-way interactions)
+solvable. Use a catalog recipe verbatim instead of re-deriving the
+algebra. A wrong penalty weight returns infeasible samples and a slipped
+factor of 2 returns degenerate ones, both without any error.
 
-If the user already provides `Q` or `h`/`J`, use them as-is. Otherwise the
-problem must be *encoded*: decision → binary variables, objective + hard
-constraints → quadratic penalty terms. This encoding is where correctness
-lives — a wrong penalty weight silently returns infeasible "solutions", and a
-hand-derived expansion with a factor-of-2 convention slip returns degenerate
-garbage. When the catalog has a recipe for the problem, use it verbatim
-instead of re-deriving the algebra.
-**Read `references/qubo-formulations.md`** for the standard encodings
-(max-cut, number partitioning, coloring, knapsack, TSP, independent set,
-vertex cover) and for how to pick penalty weights.
-
-Always map problem variables to integer indices `0..n-1` yourself and keep the
-mapping — the platform returns states as plain arrays, so you need the mapping
-to decode.
+Map the problem's variables to integer indices `0..n-1` yourself and keep
+the mapping. The platform returns states as plain arrays, and decoding
+needs it.
 
 ## Step 2: Submit, wait, fetch
 
