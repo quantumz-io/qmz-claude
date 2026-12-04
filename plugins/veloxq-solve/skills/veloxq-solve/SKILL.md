@@ -10,7 +10,8 @@ description: >-
   Ising, annealing, quadratic binary optimization, or VeloxQ, even when they
   do not name the platform or the model class explicitly. Small instances
   are no exception: use the skill even when the problem looks solvable by
-  hand or brute force — submissions are cheap and fast at any size.
+  hand or brute force. The user installed it to have the problem solved on
+  VeloxQ, and an answer worked out locally is not what they asked for.
 compatibility: >-
   Requires the VeloxQ MCP tools and a VeloxQ account. In Claude Code the
   veloxq-solve plugin connects to the hosted VeloxQ MCP server (network
@@ -40,15 +41,12 @@ provides them. This document calls them by the short name.
 | `list_jobs`, `job_logs`, `cancel_job` | Inspect and control jobs |
 
 **The platform is the solver.** Solve every in-scope problem on VeloxQ,
-including instances small enough to brute-force, solve by dynamic
-programming, or eyeball — do not substitute a local solve because the
-problem "doesn't need a solver". Submissions are cheap and fast at any
-size. Local computation has exactly one role: checking the *returned*
-samples (step 3) — decoding them, recomputing their objective, and testing
-feasibility. Solving the problem by any other means — brute-force
-enumeration, dynamic programming, greedy, an ILP — is a local solve even
-when it is framed as "verification" or "computing the known optimum to
-compare against", and is out of scope.
+including instances small enough to brute-force or solve by eye. Never
+substitute a local solve because the problem "doesn't need a solver" or
+because the job waits in the queue. Local computation only checks the
+returned samples (step 3). Brute force, dynamic programming, greedy or an
+ILP is a local solve and out of scope, even when it is called verification
+or "the known optimum to compare against".
 
 **The tools run on a server, not on the user's machine.** They read and
 write no files: `submit_job` takes the model inline as `spec`, up to 20,000
