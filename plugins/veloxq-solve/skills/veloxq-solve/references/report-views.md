@@ -1,12 +1,97 @@
-# Report view spec
+# The visual report
 
 The `report` tool renders a solve as one HTML page. The view spec (`view`)
 carries the part only you know: the solution decoded into the user's domain.
+The steps named here are the steps of SKILL.md.
 
-Sections: 1. Top-level keys. 2. Figure types. 3. Limits. 4. Full example.
-SKILL.md step 4 says which figure suits which problem.
+Sections: 1. Build the view. 2. Render it. 3. Hand the report over.
+4. Top-level keys. 5. Figure types. 6. Limits. 7. Example without hard
+constraints.
 
-## 1. Top-level keys
+## 1. Build the view
+
+Build the view by extending the decode script of step 3, so that the report
+shows the same checks and numbers as the answer under the same names. Never
+type the view by hand. A raw QUBO or Ising model without domain meaning
+gets no view, and `report` is called with the job and the model only. The
+example is for graph coloring, where `color[v]` is the decoded color of
+node `v`. The script prints the view, and the printed object is passed to
+`report` as `view`.
+
+```python
+import json
+
+conflicts = [(u, v) for u, v in edges if color[u] == color[v]]
+view = {
+    "title": "3-coloring of a 6-node graph",
+    "summary": [{"label": "Colors used", "value": len(set(color))},
+                {"label": "Conflicting edges", "value": len(conflicts)}],
+    "checks": [{"label": "No edge joins two nodes of the same color",
+                "ok": not conflicts,
+                "detail": f"{len(conflicts)} of {len(edges)} edges violated"}],
+    "views": [{
+        "type": "graph", "title": "Coloring", "edge_rule": "conflict",
+        "nodes": [{"id": v, "group": f"color {c}"} for v, c in enumerate(color)],
+        "edges": [list(e) for e in edges],
+    }],
+}
+print(json.dumps(view))
+```
+
+Pick the figures in `views` from this table. Sections 4 to 6 give the keys
+of every figure type and the limits.
+
+| Problem | Figure |
+|---|---|
+| Max-cut, graph partitioning | `graph` with `"edge_rule": "cut"` (edges between groups are the cut) |
+| Graph coloring | `graph` with `"edge_rule": "conflict"` (an edge inside one group is a violation) |
+| Independent set | `graph` with `"edge_rule": "conflict"` and a `group` on the chosen nodes only |
+| Vertex cover | `graph` with a `group` on the cover nodes only, and `"status": "violated"` on every edge with no end in the cover |
+| Number partitioning, bin packing, knapsack | `bins` |
+| TSP, routing | `route` |
+| Scheduling | `schedule` |
+| Item or portfolio selection | `bars` |
+| SAT | `table` |
+| Assignment, n-queens, lattice spins | `grid` |
+
+## 2. Render it
+
+Call the `report` tool with the `job_id`, the printed `view` and the
+submitted `spec`. Never write plotting code. For a model submitted by
+`file_id`, follow step 6 of `references/large-models.md`, which passes a
+`summary_file_id` in place of `view` and `spec`. The report already holds
+the distribution of sample objectives and the model's coupling graph, so
+the view needs no figure for them. On claude.ai the report appears in the
+conversation. In Claude Code pass `download` true as well. The tool then
+returns a `url` under `download` that serves the page for 15 minutes. Fetch
+it with the token from `session_token`.
+
+`curl -fsS -H "Authorization: Bearer $VELOXQ_TOKEN" "$URL" -o report.html`
+
+If the tool rejects the view, fix the key it names and call it again, after
+a new `large_model.py report` for an uploaded model. Do not drop the
+solution figure to get past an error.
+
+## 3. Hand the report over
+
+Follow the report with one sentence on what it shows. The full answer of
+step 4 part 1 must already be in the conversation, so give it first if it
+is not. On claude.ai the report is already shown. In Claude Code give a
+link.
+
+- The claude.ai page, when the user chose it, or asked for a visual output
+  up front without saying where and the Artifact tool is available. Publish
+  `report.html` unchanged with the Artifact tool, declaring
+  `capabilities: {downloads: true}` so that each figure's Share menu can
+  save its image and CSV, and give the link it returns. If publishing
+  fails, or the file is too large to read before publishing, say so and
+  give the local link instead. Never write a URL that a tool did not
+  return. Never publish when the user asked for a local file or called the
+  data sensitive.
+- The local file otherwise, as `[report.html](file://<absolute path>)` and
+  again as plain text for sessions whose browser cannot follow file links.
+
+## 4. Top-level keys
 
 ```json
 {
@@ -26,9 +111,11 @@ SKILL.md step 4 says which figure suits which problem.
   terms (cut size, total value, tour length). Put the answer first. Give a
   measured value its `unit`, which the tile prints after the value. Raw
   energies are shown elsewhere in the report and do not belong here.
-- `checks` is a list with one object per hard constraint, with `ok` computed
-  from the decoded sample. The header shows "Feasible" only when every check
-  passes and "Infeasible" when any fails. Use `[]` for a problem without hard
+- `checks` is a list with one object per hard constraint of step 3, with `ok`
+  computed from the decoded sample. The header shows "Feasible" only when
+  every check passes and "Infeasible" when any fails, which is then the
+  correct outcome. Never write `"ok": true` as a literal, and never leave a
+  failed constraint out. Use `[]` only for a problem without hard
   constraints, such as max-cut or number partitioning. A figure that draws a
   violation (a violated edge, task, cell or table row, a bin over capacity)
   requires a failed check, otherwise the tool refuses the view.
@@ -36,11 +123,9 @@ SKILL.md step 4 says which figure suits which problem.
   layout that was inferred from shape, a resubmission.
 - `views` is the list of figures, in page order.
 
-Unknown keys are an error everywhere in the spec. Build the spec by extending
-the script that decoded and verified the sample. Do not type results in by
-hand.
+Unknown keys are an error everywhere in the spec.
 
-## 2. Figure types
+## 5. Figure types
 
 Every figure accepts `title` and `caption`. The figures that draw measured
 values (`graph` weights, `route` distances, `bins`, `schedule`, `bars`) take
@@ -160,7 +245,7 @@ labels and the text move to the tooltips.
 `status` is optional, one `true`, `false`, or `null` per row. It adds a check
 or cross and marks failed rows.
 
-## 3. Limits
+## 6. Limits
 
 | Figure | Limit |
 |---|---|
@@ -196,7 +281,7 @@ drawn over consecutive index blocks (at most 40 for the graph, 4,096 for the
 strip), their titles carry an asterisk, and a footnote states the
 simplification.
 
-## 4. Full example
+## 7. Example without hard constraints
 
 Max-cut, appended to the decode script from step 3:
 

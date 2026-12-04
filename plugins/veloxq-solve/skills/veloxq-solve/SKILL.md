@@ -312,95 +312,10 @@ visual report), build the report in the same turn as the answer. Once the
 user has declined a report in this conversation, build one only when they
 ask.
 
-**3. On yes, build the view** by extending the decode script from step 3,
-so the report shows the same checks and numbers as the answer, under the same
-names. Never type the view by hand. The key names are fixed and unknown keys
-are an error. For a raw QUBO or Ising model with no domain meaning, skip
-the view and call `report` with only the job and the model. A complete
-example for graph coloring, where `color[v]` is the decoded color of node
-`v`. The script prints the view, and the printed object is passed to
-`report` as `view`:
-
-```python
-import json
-
-conflicts = [(u, v) for u, v in edges if color[u] == color[v]]
-view = {
-    "title": "3-coloring of a 6-node graph",
-    "summary": [{"label": "Colors used", "value": len(set(color))},
-                {"label": "Conflicting edges", "value": len(conflicts)}],
-    "checks": [{"label": "No edge joins two nodes of the same color",
-                "ok": not conflicts,
-                "detail": f"{len(conflicts)} of {len(edges)} edges violated"}],
-    "views": [{
-        "type": "graph", "title": "Coloring", "edge_rule": "conflict",
-        "nodes": [{"id": v, "group": f"color {c}"} for v, c in enumerate(color)],
-        "edges": [list(e) for e in edges],
-    }],
-}
-print(json.dumps(view))
-```
-
-- `checks`: one `{"label", "ok", "detail"}` object per hard constraint from
-  step 3, with `ok` computed from the decoded sample as above. Use `[]` only
-  when the problem has no hard constraints. A failed check makes the report
-  say "Infeasible", which is the correct outcome: never write `"ok": true`
-  as a literal, and never leave a failed constraint out.
-- `views`: the figures. Pick the type from this table.
-
-| Problem | Figure |
-|---|---|
-| Max-cut, graph partitioning | `graph` with `"edge_rule": "cut"` (edges between groups are the cut) |
-| Graph coloring | `graph` with `"edge_rule": "conflict"` (an edge inside one group is a violation) |
-| Independent set | `graph` with `"edge_rule": "conflict"` and a `group` on the chosen nodes only |
-| Vertex cover | `graph` with a `group` on the cover nodes only, and `"status": "violated"` on every edge with no end in the cover |
-| Number partitioning, bin packing, knapsack | `bins` |
-| TSP, routing | `route` |
-| Scheduling | `schedule` |
-| Item or portfolio selection | `bars` |
-| SAT | `table` |
-| Assignment, n-queens, lattice spins | `grid` |
-
-Each type has its own keys. **Read `references/report-views.md` before
-writing any figure other than the `graph` shown above.**
-
-**4. Render it** with the `report` tool. Do not write plotting code. Pass
-the `job_id`, `view` set to the printed object, and `spec` set to the
-submitted spec (leave `spec` out for a model submitted by `file_id`):
-
-- On claude.ai the report appears in the conversation.
-- In Claude Code pass `download` true as well. Claude Code shows no MCP
-  Apps, so the tool keeps the page on the server for 15 minutes and
-  returns its `url` under `download`. Fetch it with the token from
-  `session_token`:
-  `curl -fsS -H "Authorization: Bearer $VELOXQ_TOKEN" "$URL" -o report.html`.
-  The file is one self-contained page.
-
-The tool fetches the samples itself and adds the distribution of sample
-objectives; the model adds its coupling graph in the state of the best
-sample. If the tool rejects the view, fix the key it names and call it
-again. Do not drop the solution figure to get past an error.
-
-**5. Hand the report over.** On claude.ai it is already in the
-conversation: follow it with one sentence on what it shows. In Claude Code
-give a link:
-
-- If the user chose the claude.ai page: publish `report.html` unchanged with
-  the Artifact tool, declaring `capabilities: {downloads: true}` so each
-  figure's Share menu can save its image and CSV, and give the link it
-  returns. If publishing fails, or the
-  file is too large to read before publishing, say so and give the local
-  link instead. Never write a URL that a tool did not return.
-- Otherwise link the downloaded file, and repeat it as plain text for
-  sessions whose browser cannot follow file links:
-  `[report.html](file://<absolute path>)`.
-- A request that asked for a visual output up front, without saying where,
-  gets the claude.ai page when the Artifact tool is available. Never publish
-  when the user asked for a local file or called the data sensitive.
-
-Follow the link with one sentence on what the report shows. The full answer
-from part 1 must already be in the conversation. If it is not, give it before
-the link.
+**3. To build the report, read `references/report-views.md` and follow
+it.** It covers building the view by extending the decode script, rendering
+it with the `report` tool and handing the report over. Never write plotting
+code and never type the view by hand.
 
 ## Inspecting VeloxQ jobs
 
