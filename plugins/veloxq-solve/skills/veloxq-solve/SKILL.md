@@ -274,20 +274,21 @@ optimality.
 
 ## Step 4: Present the result, then offer the report
 
-**1. Give the full answer in the conversation**, as a message, in this order
-and in the user's terms:
+**1. Give the full answer in the conversation**, in the user's terms and in
+this order. Never skip or shorten it because a question or a report
+follows.
 
-1. One sentence with the answer: the objective value and whether the solution
-   is feasible.
+1. One sentence with the objective value and whether the solution is
+   feasible.
 2. The solution as a compact table or list, in the user's names and
    numbering. Summarize a solution too long to list.
 3. The constraint checks, one line each, marked ✓ or ✗.
-4. How many samples reached the best value, with the raw energy as supporting
-   detail.
-5. The closing question, on its own last line.
-
-This answer is the result the user asked for. Write all of it, and never
-skip or shorten it because a question or a report follows.
+4. How many samples reached the best value, with the raw energy.
+5. The time the job took, split into queue and solver, and what it cost,
+   from `pending_seconds`, `running_seconds`, `total_cost_usd` and
+   `quota_usage_ms` in `statistics` of the last `submit_job` or `get_job`
+   answer.
+6. The report question of part 2.
 
 **2. The closing question offers the report.**
 Every answer ends with it, whether the solution is feasible or not:
